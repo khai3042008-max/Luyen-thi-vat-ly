@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Luyện thi Vật lí</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <header class="site-header">
+      <h1 id="quiz-title"></h1>
+      <p id="quiz-subtitle" class="muted"></p>
+    </header>
+
+    <!-- Màn hình bắt đầu -->
+    <section id="screen-start" class="screen card">
+      <h2>Sẵn sàng làm bài?</h2>
+      <p id="start-info" class="muted"></p>
+      <label class="checkbox">
+        <input type="checkbox" id="shuffle">
+        <span>Xáo trộn thứ tự câu hỏi</span>
+      </label>
+      <button id="start-btn" class="primary">Bắt đầu làm bài</button>
+    </section>
+
+    <!-- Màn hình làm bài -->
+    <section id="screen-quiz" class="screen card hidden">
+      <div class="quiz-top">
+        <span id="progress-text" class="progress-text"></span>
+        <span id="type-label" class="badge"></span>
+      </div>
+      <div class="progress"><div id="progress-bar"></div></div>
+      <div id="question-area"></div>
+      <div id="feedback" class="feedback hidden"></div>
+      <div class="actions">
+        <button id="next-btn" class="primary hidden">Câu tiếp theo</button>
+      </div>
+    </section>
+
+    <!-- Màn hình kết quả -->
+    <section id="screen-result" class="screen hidden">
+      <div class="card summary">
+        <h2>Kết quả bài làm</h2>
+        <div class="score" id="score-text"></div>
+        <p id="score-detail" class="muted"></p>
+        <button id="restart-btn" class="primary">Làm lại</button>
+      </div>
+      <div class="card">
+        <h3 class="ok-title">Các câu làm đúng (<span id="correct-count">0</span>)</h3>
+        <div id="correct-list"></div>
+      </div>
+      <div class="card">
+        <h3 class="bad-title">Các câu làm sai (<span id="wrong-count">0</span>)</h3>
+        <div id="wrong-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
