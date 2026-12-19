@@ -22,8 +22,7 @@ const QUIZ_CATALOG = [
     bai: []
   },
   {
-    chuong: "Chương 5. Luyện đề thi thật",
+    chuong: "Chương 5. Luyện thi ",
     bai: []
-  },
-  
+  }
 ];
