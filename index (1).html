@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Luyện thi Vật lí</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <header class="site-header">
+      <h1 id="quiz-title"></h1>
+      <p id="quiz-subtitle" class="muted"></p>
+    </header>
+
+    <!-- Màn hình bắt đầu -->
+    <section id="screen-start" class="screen card">
+      <h2>Sẵn sàng làm bài?</h2>
+      <p id="start-info" class="muted"></p>
+
+      <div class="modes" role="radiogroup" aria-label="Chế độ làm bài">
+        <label class="mode-option">
+          <input type="radio" name="mode" value="practice" checked>
+          <span class="mode-body">
+            <b>Luyện tập tự do</b>
+            <small>Làm từng câu, biết đúng hay sai ngay sau khi trả lời.</small>
+          </span>
+        </label>
+        <label class="mode-option">
+          <input type="radio" name="mode" value="exam">
+          <span class="mode-body">
+            <b>Luyện thi thật</b>
+            <small>Giao diện thi: chỉ biết kết quả sau khi nộp bài. Có thể quay lại sửa đáp án trước khi nộp.</small>
+          </span>
+        </label>
+      </div>
+
+      <label class="checkbox">
+        <input type="checkbox" id="shuffle">
+        <span>Xáo trộn thứ tự câu hỏi</span>
+      </label>
+      <button id="start-btn" class="primary">Bắt đầu làm bài</button>
+    </section>
+
+    <!-- Màn hình làm bài -->
+    <section id="screen-quiz" class="screen card hidden">
+      <div class="quiz-top">
+        <span id="progress-text" class="progress-text"></span>
+        <span class="badges">
+          <span id="mode-label" class="badge badge-mode"></span>
+          <span id="type-label" class="badge"></span>
+        </span>
+      </div>
+      <div class="progress"><div id="progress-bar"></div></div>
+      <div id="question-area"></div>
+      <div id="feedback" class="feedback hidden"></div>
+      <div class="actions">
+        <button id="next-btn" class="primary hidden">Câu tiếp theo</button>
+      </div>
+
+      <!-- Điều hướng riêng cho chế độ thi thật -->
+      <div id="exam-nav" class="exam-nav hidden">
+        <div id="palette" class="palette" aria-label="Danh sách câu hỏi"></div>
+        <div class="nav-buttons">
+          <button id="prev-btn" class="secondary">← Câu trước</button>
+          <button id="next-exam-btn" class="secondary">Câu sau →</button>
+          <button id="submit-btn" class="primary">Nộp bài</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Màn hình kết quả -->
+    <section id="screen-result" class="screen hidden">
+      <div class="card summary">
+        <h2>Kết quả bài làm</h2>
+        <p id="result-mode" class="muted"></p>
+        <div class="score" id="score-text"></div>
+        <p id="score-detail" class="muted"></p>
+        <button id="restart-btn" class="primary">Làm lại</button>
+      </div>
+      <div class="card">
+        <h3 class="ok-title">Các câu làm đúng (<span id="correct-count">0</span>)</h3>
+        <div id="correct-list"></div>
+      </div>
+      <div class="card">
+        <h3 class="bad-title">Các câu làm sai (<span id="wrong-count">0</span>)</h3>
+        <div id="wrong-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
