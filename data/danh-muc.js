@@ -20,5 +20,10 @@ const QUIZ_CATALOG = [
   {
     chuong: "Chương 4. Vật lý hạt nhân",
     bai: []
-  }  
+  },
+  {
+    chuong: "Chương 5. Luyện đề thi thật",
+    bai: []
+  },
+  
 ];
