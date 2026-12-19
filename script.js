@@ -37,6 +37,12 @@
   var answers = [];   // answers[i] là đáp án người dùng cho câu thứ i
   var current = 0;
 
+  // Đồng hồ đếm ngược (chỉ dùng ở chế độ thi thật)
+  var timerId = null;
+  var endTime = 0;
+  var limitSeconds = 0;
+  var timedOut = false;
+
   function showScreen(name) {
     ["start", "quiz", "result"].forEach(function (s) {
       $("screen-" + s).classList.toggle("hidden", s !== name);
@@ -107,18 +113,93 @@
     };
   }
 
+  // ---------- Đồng hồ đếm ngược ----------
+  function formatTime(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function stopTimer() {
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  }
+
+  function tick() {
+    var left = (endTime - Date.now()) / 1000;
+    var t = $("timer");
+    t.textContent = "⏱ " + formatTime(left);
+    t.classList.toggle("warning", left <= 60);
+    if (left <= 0) {
+      timedOut = true;
+      showResults();   // hết giờ: tự động nộp bài
+    }
+  }
+
+  function startTimer(minutes) {
+    stopTimer();
+    timedOut = false;
+    limitSeconds = minutes * 60;
+    endTime = Date.now() + limitSeconds * 1000;
+    tick();
+    timerId = setInterval(tick, 250);
+  }
+
   // ---------- Khởi tạo ----------
   $("quiz-title").textContent = QUIZ_DATA.title;
   $("quiz-subtitle").textContent = "Môn " + QUIZ_DATA.subject;
   $("start-info").textContent = "Bài gồm " + QUIZ_DATA.questions.length + " câu hỏi. Hãy chọn chế độ làm bài:";
 
+  // Chỉ hiện ô chọn thời gian khi chọn chế độ thi thật
+  function updateModeUI() {
+    var m = document.querySelector('input[name="mode"]:checked').value;
+    $("time-setting").classList.toggle("hidden", m !== "exam");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function (r) {
+    r.addEventListener("change", updateModeUI);
+  });
+  updateModeUI();
+
+  // Nút chọn nhanh thời gian
+  function updatePresets() {
+    var v = $("time-minutes").value;
+    Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (b) {
+      b.classList.toggle("selected", b.getAttribute("data-min") === v);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (b) {
+    b.onclick = function () {
+      $("time-minutes").value = b.getAttribute("data-min");
+      $("time-hint").textContent = "";
+      updatePresets();
+    };
+  });
+  $("time-minutes").addEventListener("input", updatePresets);
+  updatePresets();
+
   $("start-btn").onclick = function () {
     mode = document.querySelector('input[name="mode"]:checked').value;
+
+    var minutes = 0;
+    if (mode === "exam") {
+      var raw = $("time-minutes").value.trim();
+      minutes = Number(raw);
+      if (raw === "" || !isFinite(minutes) || Math.floor(minutes) !== minutes || minutes < 1 || minutes > 300) {
+        $("time-hint").textContent = "Hãy nhập số phút là số nguyên từ 1 đến 300.";
+        return;
+      }
+      $("time-hint").textContent = "";
+    }
+
     questions = $("shuffle").checked ? shuffle(QUIZ_DATA.questions) : QUIZ_DATA.questions.slice();
     answers = questions.map(function () { return null; });
     current = 0;
     showScreen("quiz");
     renderQuestion();
+    if (mode === "exam") startTimer(minutes);
   };
 
   $("restart-btn").onclick = function () { showScreen("start"); };
@@ -185,6 +266,8 @@
     $("next-btn").textContent = (current === questions.length - 1) ? "Xem kết quả" : "Câu tiếp theo";
 
     $("exam-nav").classList.toggle("hidden", !exam);
+    $("timer").classList.toggle("hidden", !exam);
+    $("screen-quiz").classList.toggle("exam-mode", exam);
     if (exam) {
       renderPalette();
       $("prev-btn").disabled = current === 0;
@@ -432,6 +515,7 @@
   }
 
   function showResults() {
+    stopTimer();
     var results = questions.map(function (q, i) {
       var g = grade(q, answers[i]);
       g.q = q;
@@ -444,7 +528,13 @@
     var unanswered = results.filter(function (r) { return !r.answered; }).length;
     var total = results.length;
 
-    $("result-mode").textContent = "Chế độ: " + MODE_LABELS[mode];
+    var modeText = "Chế độ: " + MODE_LABELS[mode];
+    if (mode === "exam") {
+      var used = Math.min(limitSeconds, Math.round(limitSeconds - (endTime - Date.now()) / 1000));
+      modeText += " · Thời gian làm bài: " + formatTime(used) + " / " + formatTime(limitSeconds);
+      if (timedOut) modeText += " · Hết giờ, bài được nộp tự động";
+    }
+    $("result-mode").textContent = modeText;
     $("score-text").textContent = correct.length + " / " + total;
     $("score-detail").textContent =
       "Đúng " + correct.length + " câu, sai " + wrong.length + " câu (" +

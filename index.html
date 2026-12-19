@@ -35,6 +35,23 @@
         </label>
       </div>
 
+      <!-- Chỉ hiện khi chọn chế độ thi thật -->
+      <div id="time-setting" class="time-setting hidden">
+        <label for="time-minutes"><b>Thời gian làm bài</b></label>
+        <div class="time-row">
+          <input type="number" id="time-minutes" min="1" max="300" step="1" value="15" inputmode="numeric">
+          <span>phút</span>
+        </div>
+        <div class="presets" aria-label="Chọn nhanh thời gian">
+          <button type="button" class="preset" data-min="15">15</button>
+          <button type="button" class="preset" data-min="30">30</button>
+          <button type="button" class="preset" data-min="45">45</button>
+          <button type="button" class="preset" data-min="60">60</button>
+          <button type="button" class="preset" data-min="90">90</button>
+        </div>
+        <div id="time-hint" class="input-hint"></div>
+      </div>
+
       <label class="checkbox">
         <input type="checkbox" id="shuffle">
         <span>Xáo trộn thứ tự câu hỏi</span>
@@ -47,6 +64,7 @@
       <div class="quiz-top">
         <span id="progress-text" class="progress-text"></span>
         <span class="badges">
+          <span id="timer" class="timer hidden" aria-live="off"></span>
           <span id="mode-label" class="badge badge-mode"></span>
           <span id="type-label" class="badge"></span>
         </span>
