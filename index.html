@@ -3,20 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Luyện thi Vật lí</title>
+  <title>Luyện thi Vật lý</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="container">
     <header class="site-header">
-      <h1 id="quiz-title"></h1>
-      <p id="quiz-subtitle" class="muted"></p>
+      <h1>Luyện thi Vật lý</h1>
+      <p class="muted">Chọn bài và luyện đề</p>
     </header>
 
+    <!-- Màn hình chọn chương / bài -->
+    <section id="screen-select" class="screen card">
+      <h2>Chọn bài luyện đề</h2>
+      <p class="muted">Tick một hoặc nhiều bài (có thể chọn từ nhiều chương), rồi bấm Tiếp tục.</p>
+      <div id="catalog" class="catalog"></div>
+      <div id="select-error" class="input-hint"></div>
+      <div class="select-footer">
+        <span id="select-summary" class="muted">Chưa chọn bài nào</span>
+        <button id="select-next" class="primary" disabled>Tiếp tục</button>
+      </div>
+    </section>
+
     <!-- Màn hình bắt đầu -->
-    <section id="screen-start" class="screen card">
+    <section id="screen-start" class="screen card hidden">
       <h2>Sẵn sàng làm bài?</h2>
       <p id="start-info" class="muted"></p>
+      <ul id="chosen-list" class="chosen-list"></ul>
 
       <div class="modes" role="radiogroup" aria-label="Chế độ làm bài">
         <label class="mode-option">
@@ -56,7 +69,10 @@
         <input type="checkbox" id="shuffle">
         <span>Xáo trộn thứ tự câu hỏi</span>
       </label>
-      <button id="start-btn" class="primary">Bắt đầu làm bài</button>
+      <div class="start-actions">
+        <button id="back-btn" class="secondary">← Chọn lại bài</button>
+        <button id="start-btn" class="primary">Bắt đầu làm bài</button>
+      </div>
     </section>
 
     <!-- Màn hình làm bài -->
@@ -94,7 +110,10 @@
         <p id="result-mode" class="muted"></p>
         <div class="score" id="score-text"></div>
         <p id="score-detail" class="muted"></p>
-        <button id="restart-btn" class="primary">Làm lại</button>
+        <div class="start-actions center">
+          <button id="restart-btn" class="primary">Làm lại</button>
+          <button id="choose-other-btn" class="secondary">Chọn bài khác</button>
+        </div>
       </div>
       <div class="card">
         <h3 class="ok-title">Các câu làm đúng (<span id="correct-count">0</span>)</h3>
@@ -107,7 +126,7 @@
     </section>
   </main>
 
-  <script src="data.js"></script>
+  <script src="data/danh-muc.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

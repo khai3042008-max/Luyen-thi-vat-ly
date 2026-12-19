@@ -44,7 +44,7 @@
   var timedOut = false;
 
   function showScreen(name) {
-    ["start", "quiz", "result"].forEach(function (s) {
+    ["select", "start", "quiz", "result"].forEach(function (s) {
       $("screen-" + s).classList.toggle("hidden", s !== name);
     });
     window.scrollTo(0, 0);
@@ -148,10 +148,128 @@
     timerId = setInterval(tick, 250);
   }
 
-  // ---------- Khởi tạo ----------
-  $("quiz-title").textContent = QUIZ_DATA.title;
-  $("quiz-subtitle").textContent = "Môn " + QUIZ_DATA.subject;
-  $("start-info").textContent = "Bài gồm " + QUIZ_DATA.questions.length + " câu hỏi. Hãy chọn chế độ làm bài:";
+  // ---------- Danh mục chương / bài ----------
+  // Mỗi file bài tự đăng ký dữ liệu vào window.QUIZ_DATA_FILES[đường dẫn file]
+  window.QUIZ_DATA_FILES = window.QUIZ_DATA_FILES || {};
+
+  var checkboxes = [];        // { cb, bai } theo thứ tự danh mục
+  var selected = [];          // các bài đã tick: { ten, file }
+  var selectedQuestions = []; // câu hỏi gộp của các bài đã chọn
+
+  function updateSelection() {
+    selected = checkboxes.filter(function (x) { return x.cb.checked; })
+                         .map(function (x) { return x.bai; });
+    $("select-summary").textContent = selected.length
+      ? "Đã chọn " + selected.length + " bài"
+      : "Chưa chọn bài nào";
+    $("select-next").disabled = selected.length === 0;
+    $("select-error").textContent = "";
+  }
+
+  function renderCatalog() {
+    var box = $("catalog");
+    box.innerHTML = "";
+    checkboxes = [];
+
+    QUIZ_CATALOG.forEach(function (c) {
+      var det = el("details", "chapter");
+      var sum = el("summary", "chapter-title");
+      sum.appendChild(el("span", "", c.chuong));
+      sum.appendChild(el("span", "chapter-count", c.bai.length ? c.bai.length + " bài" : "Đang cập nhật"));
+      det.appendChild(sum);
+
+      if (c.bai.length) {
+        det.open = true;
+        var allRow = el("label", "bai-row all");
+        var allCb = el("input");
+        allCb.type = "checkbox";
+        allRow.appendChild(allCb);
+        allRow.appendChild(el("span", "", "Chọn cả chương"));
+        det.appendChild(allRow);
+
+        var cbs = [];
+        c.bai.forEach(function (b) {
+          var row = el("label", "bai-row");
+          var cb = el("input");
+          cb.type = "checkbox";
+          cb.value = b.file;
+          row.appendChild(cb);
+          row.appendChild(el("span", "", b.ten));
+          det.appendChild(row);
+          cbs.push(cb);
+          checkboxes.push({ cb: cb, bai: b });
+          cb.addEventListener("change", function () {
+            allCb.checked = cbs.every(function (x) { return x.checked; });
+            updateSelection();
+          });
+        });
+        allCb.addEventListener("change", function () {
+          cbs.forEach(function (x) { x.checked = allCb.checked; });
+          updateSelection();
+        });
+      } else {
+        det.classList.add("empty-chapter");
+        det.appendChild(el("p", "empty", "Chương này chưa có bài nào."));
+      }
+      box.appendChild(det);
+    });
+    updateSelection();
+  }
+
+  // Tải file của một bài (chỉ tải khi cần)
+  function loadQuiz(bai) {
+    return new Promise(function (resolve, reject) {
+      var cached = window.QUIZ_DATA_FILES[bai.file];
+      if (cached) { resolve(cached); return; }
+      var s = document.createElement("script");
+      s.src = bai.file;
+      s.onload = function () {
+        var d = window.QUIZ_DATA_FILES[bai.file];
+        if (d && d.questions) resolve(d);
+        else reject(new Error("File " + bai.file + " không đúng định dạng."));
+      };
+      s.onerror = function () {
+        reject(new Error("Không tải được " + bai.file + ". Hãy kiểm tra tên file và thư mục trên GitHub."));
+      };
+      document.head.appendChild(s);
+    });
+  }
+
+  $("select-next").onclick = function () {
+    var btn = $("select-next");
+    btn.disabled = true;
+    btn.textContent = "Đang tải...";
+    $("select-error").textContent = "";
+
+    Promise.all(selected.map(loadQuiz)).then(function (datas) {
+      selectedQuestions = [];
+      datas.forEach(function (d, i) {
+        d.questions.forEach(function (q) {
+          selectedQuestions.push(Object.assign({}, q, { _bai: selected[i].ten }));
+        });
+      });
+
+      $("start-info").textContent =
+        "Đã chọn " + selected.length + " bài, tổng " + selectedQuestions.length +
+        " câu hỏi. Hãy chọn chế độ làm bài:";
+      var ul = $("chosen-list");
+      ul.innerHTML = "";
+      selected.forEach(function (b, i) {
+        ul.appendChild(el("li", "", b.ten + " (" + datas[i].questions.length + " câu)"));
+      });
+      showScreen("start");
+    }).catch(function (err) {
+      $("select-error").textContent = err.message;
+    }).then(function () {
+      btn.textContent = "Tiếp tục";
+      btn.disabled = selected.length === 0;
+    });
+  };
+
+  $("back-btn").onclick = function () { showScreen("select"); };
+  $("choose-other-btn").onclick = function () { showScreen("select"); };
+
+  renderCatalog();
 
   // Chỉ hiện ô chọn thời gian khi chọn chế độ thi thật
   function updateModeUI() {
@@ -194,7 +312,7 @@
       $("time-hint").textContent = "";
     }
 
-    questions = $("shuffle").checked ? shuffle(QUIZ_DATA.questions) : QUIZ_DATA.questions.slice();
+    questions = $("shuffle").checked ? shuffle(selectedQuestions) : selectedQuestions.slice();
     answers = questions.map(function () { return null; });
     current = 0;
     showScreen("quiz");
@@ -497,6 +615,7 @@
   function reviewItem(r, index) {
     var item = el("div", "review-item " + (r.correct ? "ok" : "bad"));
     item.appendChild(el("div", "r-title", "Câu " + index + " · " + (TYPE_LABELS[r.q.type] || "")));
+    if (selected.length > 1 && r.q._bai) item.appendChild(el("div", "r-src", r.q._bai));
     item.appendChild(el("div", "r-q", r.q.question));
     var u = el("div", "r-line");
     u.appendChild(el("b", "", "Bạn chọn: "));
@@ -557,5 +676,5 @@
     showScreen("result");
   }
 
-  showScreen("start");
+  showScreen("select");
 })();
