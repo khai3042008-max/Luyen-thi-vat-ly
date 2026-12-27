@@ -70,6 +70,13 @@
   var answers = [];   // answers[i] là đáp án người dùng cho câu thứ i
   var current = 0;
 
+  // Chế độ thi thật: đánh dấu câu, thời gian làm từng câu, tên thí sinh
+  var flags = [];
+  var qTime = [];     // giây đã làm ở từng câu
+  var qStart = 0;     // thời điểm bắt đầu xem câu hiện tại
+  var examRunning = false;
+  var studentName = "";
+
   // Đồng hồ đếm ngược (chỉ dùng ở chế độ thi thật)
   var timerId = null;
   var endTime = 0;
@@ -80,6 +87,8 @@
     ["select", "start", "quiz", "result"].forEach(function (s) {
       $("screen-" + s).classList.toggle("hidden", s !== name);
     });
+    document.body.setAttribute("data-screen", name);
+    document.dispatchEvent(new Event("lt-screen"));
     window.scrollTo(0, 0);
   }
 
@@ -161,11 +170,22 @@
     }
   }
 
+  // Thời gian dạng m:ss (dùng cho thời gian làm từng câu)
+  function formatMS(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var s = sec % 60;
+    return Math.floor(sec / 60) + ":" + (s < 10 ? "0" : "") + s;
+  }
+
   function tick() {
     var left = (endTime - Date.now()) / 1000;
-    var t = $("timer");
-    t.textContent = "⏱ " + formatTime(left);
-    t.classList.toggle("warning", left <= 60);
+    var txt = formatTime(left);
+    ["timer", "timer-m"].forEach(function (id) {
+      var t = $(id);
+      t.textContent = txt;
+      t.classList.toggle("warning", left <= 60);
+    });
+    $("q-time").textContent = formatMS((qTime[current] || 0) + (Date.now() - qStart) / 1000);
     if (left <= 0) {
       timedOut = true;
       showResults();   // hết giờ: tự động nộp bài
@@ -264,7 +284,7 @@
       c.bai.forEach(function (item) {
         if (item.bai) {
           var grp = el("div", "bai-group");
-          grp.appendChild(el("div", "group-title", item.nhom + " (" + item.bai.length + " bài kiểm tra)"));
+          grp.appendChild(el("div", "group-title", item.nhom));
           var groupCbs = [];
           grp.appendChild(makeAllRow("Chọn cả bài này", groupCbs));
           item.bai.forEach(function (b) {
@@ -334,6 +354,9 @@
 
   renderCatalog();
 
+  // Nhớ tên thí sinh lần trước
+  try { $("student-name").value = localStorage.getItem("lt-name") || ""; } catch (e) {}
+
   // Chỉ hiện ô chọn thời gian khi chọn chế độ thi thật
   function updateModeUI() {
     var m = document.querySelector('input[name="mode"]:checked').value;
@@ -377,8 +400,23 @@
 
     questions = $("shuffle").checked ? shuffle(selectedQuestions) : selectedQuestions.slice();
     answers = questions.map(function () { return null; });
+    flags = questions.map(function () { return false; });
+    qTime = questions.map(function () { return 0; });
     current = 0;
+    document.body.setAttribute("data-mode", mode);
+
+    if (mode === "exam") {
+      studentName = $("student-name").value.trim();
+      try { localStorage.setItem("lt-name", studentName); } catch (e) {}
+      $("side-name").textContent = studentName || "Thí sinh";
+      $("exam-title").textContent = selected.length === 1
+        ? selected[0].label
+        : selected.length + " bài · " + questions.length + " câu";
+    }
+    examRunning = mode === "exam";
+
     showScreen("quiz");
+    qStart = Date.now();
     renderQuestion();
     if (mode === "exam") startTimer(minutes);
   };
@@ -399,37 +437,101 @@
   $("prev-btn").onclick = function () { goTo(current - 1); };
   $("next-exam-btn").onclick = function () { goTo(current + 1); };
 
-  $("submit-btn").onclick = function () {
-    var missing = questions.filter(function (q, i) { return !isAnswered(q, answers[i]); }).length;
-    var msg = missing
-      ? "Bạn còn " + missing + " câu chưa trả lời đầy đủ. Vẫn nộp bài?"
-      : "Nộp bài và xem kết quả?";
-    if (window.confirm(msg)) showResults();
-  };
+  function openSubmitModal() {
+    var total = questions.length;
+    var missing = [];
+    questions.forEach(function (q, i) { if (!isAnswered(q, answers[i])) missing.push(i); });
+    var flagged = flags.filter(Boolean).length;
+
+    var body = $("modal-body");
+    body.innerHTML = "";
+    var stats = el("div", "modal-stats");
+    [[total - missing.length, "Đã làm"], [missing.length, "Chưa làm"], [flagged, "Đã đánh dấu"]].forEach(function (x) {
+      var d = el("div");
+      d.appendChild(el("b", "", String(x[0])));
+      d.appendChild(el("span", "", x[1]));
+      stats.appendChild(d);
+    });
+    body.appendChild(stats);
+
+    if (missing.length) {
+      body.appendChild(el("p", "modal-missing", "Các câu chưa trả lời đầy đủ (bấm để quay lại câu đó):"));
+      var list = el("div", "missing-list");
+      missing.forEach(function (i) {
+        var b = el("button", "", String(i + 1));
+        b.type = "button";
+        b.onclick = function () { closeModal(); goTo(i); };
+        list.appendChild(b);
+      });
+      body.appendChild(list);
+    } else {
+      body.appendChild(el("p", "modal-missing", "Bạn đã trả lời tất cả các câu. Nộp bài và xem kết quả?"));
+    }
+    $("modal").classList.remove("hidden");
+    $("modal-cancel").focus();
+  }
+  function closeModal() { $("modal").classList.add("hidden"); }
+
+  $("submit-btn").onclick = openSubmitModal;
+  $("submit-btn-m").onclick = openSubmitModal;
+  $("modal-cancel").onclick = closeModal;
+  $("modal-confirm").onclick = function () { closeModal(); showResults(); };
+  $("modal").addEventListener("click", function (e) { if (e.target === $("modal")) closeModal(); });
+
+  // Cộng dồn thời gian đã xem câu hiện tại (gọi trước khi đổi câu)
+  function commitQTime() {
+    if (mode === "exam" && questions.length) {
+      qTime[current] = (qTime[current] || 0) + (Date.now() - qStart) / 1000;
+    }
+    qStart = Date.now();
+  }
 
   function goTo(i) {
     if (i < 0 || i >= questions.length) return;
+    commitQTime();
     current = i;
     renderQuestion();
   }
 
-  function renderPalette() {
+  function toggleFlag() {
+    if (mode !== "exam") return;
+    flags[current] = !flags[current];
+    renderSide();
+  }
+  $("flag-btn").onclick = toggleFlag;
+
+  // Cập nhật bảng bên phải: số câu, bảng số câu, tiến độ
+  function renderSide() {
+    var total = questions.length;
+    var done = 0;
     var p = $("palette");
     p.innerHTML = "";
     questions.forEach(function (q, i) {
+      var ok = isAnswered(q, answers[i]);
+      if (ok) done++;
       var b = el("button", "palette-btn", String(i + 1));
       b.type = "button";
-      b.title = "Câu " + (i + 1);
-      if (isAnswered(q, answers[i])) b.classList.add("answered");
+      b.title = "Câu " + (i + 1) + (flags[i] ? " (đã đánh dấu)" : "");
+      if (ok) b.classList.add("answered");
+      if (flags[i]) b.classList.add("flagged");
       if (i === current) b.classList.add("current");
       b.onclick = function () { goTo(i); };
       p.appendChild(b);
     });
+    $("chip-total").textContent = total;
+    $("chip-done").textContent = done;
+    $("chip-flag").textContent = flags.filter(Boolean).length;
+    $("done-text").textContent = done + "/" + total;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    $("done-percent").textContent = pct + "%";
+    $("done-bar").style.width = pct + "%";
+    var f = $("flag-btn");
+    f.setAttribute("aria-pressed", String(!!flags[current]));
   }
 
   // Sau mỗi lần chọn đáp án trong chế độ thi thật
   function onExamChange() {
-    renderPalette();
+    renderSide();
   }
 
   // ---------- Hiển thị câu hỏi ----------
@@ -438,6 +540,7 @@
     var exam = mode === "exam";
 
     $("progress-text").textContent = "Câu " + (current + 1) + " / " + questions.length;
+    $("q-num").textContent = String(current + 1);
     $("mode-label").textContent = MODE_LABELS[mode];
     $("type-label").textContent = TYPE_LABELS[q.type] || "";
     $("progress-bar").style.width = ((exam ? current + 1 : current) / questions.length * 100) + "%";
@@ -446,13 +549,15 @@
     $("next-btn").classList.add("hidden");
     $("next-btn").textContent = (current === questions.length - 1) ? "Xem kết quả" : "Câu tiếp theo";
 
-    $("exam-nav").classList.toggle("hidden", !exam);
-    $("timer").classList.toggle("hidden", !exam);
-    $("screen-quiz").classList.toggle("exam-mode", exam);
+    $("exam-bar").classList.toggle("hidden", !exam);
+    $("exam-side").classList.toggle("hidden", !exam);
+    $("exam-mbar").classList.toggle("hidden", !exam);
+    $("flag-btn").classList.toggle("hidden", !exam);
     if (exam) {
-      renderPalette();
+      renderSide();
       $("prev-btn").disabled = current === 0;
       $("next-exam-btn").disabled = current === questions.length - 1;
+      $("q-time").textContent = formatMS(qTime[current] || 0);
     }
 
     var area = $("question-area");
@@ -489,6 +594,7 @@
 
     Object.keys(q.options).forEach(function (key) {
       var b = el("button", "option");
+      b.setAttribute("data-key", key);
       b.appendChild(el("span", "key", key));
       b.appendChild(el("span", "text", q.options[key]));
       b.onclick = function () {
@@ -606,6 +712,7 @@
     Object.keys(q.options).forEach(function (key) {
       var b = el("button", "option");
       b.type = "button";
+      b.setAttribute("data-key", key);
       b.appendChild(el("span", "key", key));
       b.appendChild(el("span", "text", q.options[key]));
       if (answers[idx] === key) b.classList.add("selected");
@@ -625,34 +732,46 @@
   function examTF(q, area) {
     var idx = current;
     var saved = answers[idx] || {};
+    var table = el("div", "tf-table");
+    var head = el("div", "tf-head");
+    head.appendChild(el("span", "", "Mệnh đề"));
+    head.appendChild(el("span", "", "Đúng"));
+    head.appendChild(el("span", "", "Sai"));
+    table.appendChild(head);
 
     q.statements.forEach(function (s) {
-      var row = el("div", "tf-row");
-      row.appendChild(el("div", "tf-text", s.id + ") " + s.text));
-      var choices = el("div", "tf-choices");
-      var bT = el("button", "choice", "Đúng");
-      var bF = el("button", "choice", "Sai");
-      bT.type = "button";
-      bF.type = "button";
-      bT.classList.toggle("selected", saved[s.id] === true);
-      bF.classList.toggle("selected", saved[s.id] === false);
+      var line = el("div", "tf-line");
+      line.appendChild(el("div", "tf-text", s.id + ") " + s.text));
+      var cT = el("div", "tf-cell");
+      var cF = el("div", "tf-cell");
+      var bT = el("button", "radio");
+      var bF = el("button", "radio");
+      bT.type = "button"; bF.type = "button";
+      bT.setAttribute("aria-label", "Câu " + s.id + ": Đúng");
+      bF.setAttribute("aria-label", "Câu " + s.id + ": Sai");
+      function paint(val) {
+        bT.setAttribute("aria-pressed", String(val === true));
+        bF.setAttribute("aria-pressed", String(val === false));
+      }
+      paint(saved[s.id]);
 
       function pick(val) {
         var cur = answers[idx] || {};
         cur[s.id] = val;
         answers[idx] = cur;
-        bT.classList.toggle("selected", val === true);
-        bF.classList.toggle("selected", val === false);
+        paint(val);
         onExamChange();
       }
       bT.onclick = function () { pick(true); };
       bF.onclick = function () { pick(false); };
 
-      choices.appendChild(bT);
-      choices.appendChild(bF);
-      row.appendChild(choices);
-      area.appendChild(row);
+      cT.appendChild(bT);
+      cF.appendChild(bF);
+      line.appendChild(cT);
+      line.appendChild(cF);
+      table.appendChild(line);
     });
+    area.appendChild(table);
   }
 
   function examShort(q, area) {
@@ -693,13 +812,42 @@
     if (r.q.explanation) {
       item.appendChild(el("div", "r-line", "Giải thích: " + r.q.explanation));
     }
+    if (r.time !== undefined) {
+      item.appendChild(el("div", "r-line muted small", "Thời gian làm câu này: " + formatMS(r.time)));
+    }
     return item;
   }
 
+  function celebrate() {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var colors = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+    for (var i = 0; i < 70; i++) {
+      var c = el("span", "confetti");
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = (2.5 + Math.random() * 2.5) + "s";
+      c.style.animationDelay = (Math.random() * 0.8) + "s";
+      document.body.appendChild(c);
+      setTimeout((function (n) { return function () { if (n.parentNode) n.parentNode.removeChild(n); }; })(c), 6500);
+    }
+  }
+
+  function scoreMessage(pct) {
+    if (pct >= 90) return "🏆 Xuất sắc!";
+    if (pct >= 80) return "🎉 Rất tốt!";
+    if (pct >= 65) return "👍 Khá tốt, cố thêm chút nữa nhé!";
+    if (pct >= 50) return "💪 Đạt yêu cầu, hãy ôn lại các câu sai.";
+    return "📚 Đừng nản, xem lại các câu sai rồi làm lại nhé!";
+  }
+
   function showResults() {
+    commitQTime();
+    examRunning = false;
+    closeModal();
     stopTimer();
     var results = questions.map(function (q, i) {
       var g = grade(q, answers[i]);
+      if (mode === "exam") g.time = qTime[i] || 0;
       g.q = q;
       g.answered = isAnswered(q, answers[i]);
       return g;
@@ -712,12 +860,15 @@
 
     var modeText = "Chế độ: " + MODE_LABELS[mode];
     if (mode === "exam") {
+      if (studentName) modeText += " · Thí sinh: " + studentName;
       var used = Math.min(limitSeconds, Math.round(limitSeconds - (endTime - Date.now()) / 1000));
       modeText += " · Thời gian làm bài: " + formatTime(used) + " / " + formatTime(limitSeconds);
       if (timedOut) modeText += " · Hết giờ, bài được nộp tự động";
     }
     $("result-mode").textContent = modeText;
     $("score-text").textContent = correct.length + " / " + total;
+    var pctAll = Math.round(correct.length / total * 100);
+    $("score-msg").textContent = scoreMessage(pctAll);
     $("score-detail").textContent =
       "Đúng " + correct.length + " câu, sai " + wrong.length + " câu (" +
       Math.round(correct.length / total * 100) + "%)" +
@@ -737,7 +888,38 @@
     if (!wrong.length) wl.appendChild(el("p", "empty", "Tuyệt vời, bạn không sai câu nào!"));
 
     showScreen("result");
+    if (pctAll >= 80) celebrate();
   }
+
+  // ---------- Phím tắt ----------
+  window.addEventListener("beforeunload", function (e) {
+    if (examRunning) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$("modal").classList.contains("hidden")) {
+      if (e.key === "Escape") closeModal();
+      return;
+    }
+    if (document.body.getAttribute("data-screen") !== "quiz") return;
+    var tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+    var k = e.key;
+    if (mode === "exam") {
+      if (k === "ArrowRight") { goTo(current + 1); e.preventDefault(); return; }
+      if (k === "ArrowLeft") { goTo(current - 1); e.preventDefault(); return; }
+      if (k === "f" || k === "F") { toggleFlag(); return; }
+    }
+    var letter = null;
+    if (/^[a-dA-D]$/.test(k)) letter = k.toUpperCase();
+    else if (/^[1-4]$/.test(k)) letter = "ABCD".charAt(Number(k) - 1);
+    if (letter) {
+      var btn = document.querySelector('#question-area .option[data-key="' + letter + '"]');
+      if (btn && !btn.disabled) btn.click();
+    }
+  });
 
   showScreen("select");
 })();

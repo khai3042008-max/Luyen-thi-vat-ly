@@ -1,12 +1,39 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Luyện thi Vật lý</title>
+  <!-- Đặt giao diện sáng/tối ngay từ đầu để trang không bị nháy màu -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("lt-theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-screen="select" data-mode="practice" data-bg="formulas">
+  <!-- Lớp nền Vật lý (do theme.js vẽ) -->
+  <div id="bg-layer" aria-hidden="true"></div>
+
+  <!-- Thanh công cụ: đổi sáng/tối và chọn nền -->
+  <div class="toolbar">
+    <button id="bg-btn" class="tool-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Chọn nền">🎨 <span>Nền</span></button>
+    <button id="theme-btn" class="tool-btn" type="button" title="Đổi giao diện sáng / tối">🌙</button>
+    <div id="bg-pop" class="bg-pop hidden" role="dialog" aria-label="Tùy chỉnh giao diện">
+      <div class="pop-title">Giao diện</div>
+      <div id="theme-choices" class="theme-choices"></div>
+      <div class="pop-title">Nền Vật lý</div>
+      <div id="bg-choices" class="bg-choices"></div>
+    </div>
+  </div>
+
   <main class="container">
     <header class="site-header">
       <h1>Luyện thi Vật lý</h1>
@@ -43,7 +70,7 @@
           <input type="radio" name="mode" value="exam">
           <span class="mode-body">
             <b>Luyện thi thật</b>
-            <small>Giao diện thi: chỉ biết kết quả sau khi nộp bài. Có thể quay lại sửa đáp án trước khi nộp.</small>
+            <small>Giao diện thi: chỉ biết kết quả sau khi nộp bài. Có thể quay lại sửa đáp án, đánh dấu câu cần xem lại.</small>
           </span>
         </label>
       </div>
@@ -63,6 +90,8 @@
           <button type="button" class="preset" data-min="90">90</button>
         </div>
         <div id="time-hint" class="input-hint"></div>
+        <label for="student-name" class="name-label"><b>Họ tên thí sinh</b> <span class="muted">(không bắt buộc)</span></label>
+        <input type="text" id="student-name" class="name-input" maxlength="40" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn A">
       </div>
 
       <label class="checkbox">
@@ -76,30 +105,81 @@
     </section>
 
     <!-- Màn hình làm bài -->
-    <section id="screen-quiz" class="screen card hidden">
-      <div class="quiz-top">
-        <span id="progress-text" class="progress-text"></span>
-        <span class="badges">
-          <span id="timer" class="timer hidden" aria-live="off"></span>
-          <span id="mode-label" class="badge badge-mode"></span>
-          <span id="type-label" class="badge"></span>
-        </span>
-      </div>
-      <div class="progress"><div id="progress-bar"></div></div>
-      <div id="question-area"></div>
-      <div id="feedback" class="feedback hidden"></div>
-      <div class="actions">
-        <button id="next-btn" class="primary hidden">Câu tiếp theo</button>
+    <section id="screen-quiz" class="screen hidden">
+      <!-- Thanh trên cùng cho điện thoại (chế độ thi thật) -->
+      <div id="exam-mbar" class="exam-mbar hidden">
+        <span class="mbar-label">Còn lại</span>
+        <span id="timer-m" class="timer-m">00:00</span>
+        <button id="submit-btn-m" class="danger" type="button">Nộp bài</button>
       </div>
 
-      <!-- Điều hướng riêng cho chế độ thi thật -->
-      <div id="exam-nav" class="exam-nav hidden">
-        <div id="palette" class="palette" aria-label="Danh sách câu hỏi"></div>
-        <div class="nav-buttons">
-          <button id="prev-btn" class="secondary">← Câu trước</button>
-          <button id="next-exam-btn" class="secondary">Câu sau →</button>
-          <button id="submit-btn" class="primary">Nộp bài</button>
+      <div class="quiz-layout">
+        <div class="quiz-main">
+          <div class="exam-head">
+            <span class="logo" aria-hidden="true">⚛</span>
+            <b class="brand">Luyện thi Vật lý</b>
+            <span id="exam-title" class="exam-title"></span>
+          </div>
+
+          <div class="card q-card">
+            <div class="quiz-top">
+              <span id="q-num" class="q-num"></span>
+              <span id="progress-text" class="progress-text"></span>
+              <span class="badges">
+                <span id="mode-label" class="badge badge-mode"></span>
+                <span id="type-label" class="badge"></span>
+              </span>
+              <button id="flag-btn" class="flag-btn hidden" type="button" aria-pressed="false" title="Đánh dấu để xem lại (phím F)">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
+              </button>
+            </div>
+            <div class="progress"><div id="progress-bar"></div></div>
+            <div id="question-area"></div>
+            <div id="feedback" class="feedback hidden"></div>
+            <div class="actions">
+              <button id="next-btn" class="primary hidden">Câu tiếp theo</button>
+            </div>
+          </div>
+
+          <!-- Thanh điều hướng chế độ thi thật -->
+          <div id="exam-bar" class="exam-bar hidden">
+            <button id="prev-btn" class="nav-btn" type="button" aria-label="Câu trước (←)">‹</button>
+            <button id="next-exam-btn" class="nav-btn wide" type="button">Câu tiếp ›</button>
+            <span class="qtime-label">Thời gian làm câu hiện tại</span>
+            <span id="q-time" class="qtime">0:00</span>
+          </div>
         </div>
+
+        <!-- Bảng thông tin bên phải (chế độ thi thật) -->
+        <aside id="exam-side" class="exam-side card hidden">
+          <div class="side-title">Thông tin thí sinh</div>
+          <div class="side-row"><span class="muted">Họ tên</span><b id="side-name"></b></div>
+
+          <div class="time-box">
+            <div>
+              <div class="muted small">Thời gian còn lại</div>
+              <div id="timer" class="timer-big">00:00</div>
+            </div>
+            <button id="submit-btn" class="danger" type="button">Nộp bài</button>
+          </div>
+
+          <div class="legend">
+            <span class="legend-title">Chỉ thị màu sắc:</span>
+            <span class="chip chip-total" id="chip-total" title="Tổng số câu">0</span>
+            <span class="chip chip-done" id="chip-done" title="Số câu đã làm">0</span>
+            <span class="chip chip-flag" id="chip-flag" title="Số câu đã đánh dấu">0</span>
+          </div>
+          <div class="legend-note muted small">Xám: tổng số câu · Xanh: đã làm · Cam: đã đánh dấu</div>
+
+          <div id="palette" class="palette" aria-label="Danh sách câu hỏi"></div>
+
+          <div class="side-progress">
+            <div class="sp-row"><span>Bạn đã hoàn thành</span><span class="sp-num"><b id="done-text">0/0</b> câu</span></div>
+            <div class="sp-row"><span></span><span id="done-percent" class="muted small">0%</span></div>
+            <div class="bar"><div id="done-bar"></div></div>
+          </div>
+          <div class="keys-hint muted small">Phím tắt: ← → chuyển câu · A B C D chọn đáp án · F đánh dấu</div>
+        </aside>
       </div>
     </section>
 
@@ -109,6 +189,7 @@
         <h2>Kết quả bài làm</h2>
         <p id="result-mode" class="muted"></p>
         <div class="score" id="score-text"></div>
+        <p id="score-msg" class="score-msg"></p>
         <p id="score-detail" class="muted"></p>
         <div class="start-actions center">
           <button id="restart-btn" class="primary">Làm lại</button>
@@ -126,7 +207,20 @@
     </section>
   </main>
 
+  <!-- Hộp xác nhận nộp bài -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <h3 id="modal-title">Nộp bài?</h3>
+      <div id="modal-body"></div>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="secondary" type="button">Quay lại làm bài</button>
+        <button id="modal-confirm" class="danger" type="button">Nộp bài</button>
+      </div>
+    </div>
+  </div>
+
   <script src="data/danh-muc.js"></script>
+  <script src="theme.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
