@@ -3,10 +3,43 @@
 
   var $ = function (id) { return document.getElementById(id); };
 
+  // Thêm văn bản vào một phần tử. Hỗ trợ ký hiệu chỉ số:
+  //   ^{12}_{6}C  -> hạt nhân (số khối trên, số hiệu nguyên tử dưới)
+  //   m_{p}  -> chỉ số dưới;  c^{2}  -> chỉ số trên
+  function appendRich(parent, text) {
+    text = String(text);
+    var re = /\^\{([^}]*)\}(?:_\{([^}]*)\})?|_\{([^}]*)\}/g;
+    var last = 0, m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      if (m[1] !== undefined && m[2] !== undefined) {
+        var iso = document.createElement("span");
+        iso.className = "iso";
+        var top = document.createElement("span");
+        top.textContent = m[1];
+        var bottom = document.createElement("span");
+        bottom.textContent = m[2];
+        iso.appendChild(top);
+        iso.appendChild(bottom);
+        parent.appendChild(iso);
+      } else if (m[1] !== undefined) {
+        var sup = document.createElement("sup");
+        sup.textContent = m[1];
+        parent.appendChild(sup);
+      } else {
+        var sub = document.createElement("sub");
+        sub.textContent = m[3];
+        parent.appendChild(sub);
+      }
+      last = re.lastIndex;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) appendRich(e, text);
     return e;
   }
 
@@ -166,6 +199,9 @@
     $("select-error").textContent = "";
   }
 
+  // Mỗi mục trong một chương là:
+  //   - một bài:  { ten, file }
+  //   - hoặc một nhóm gồm nhiều bài kiểm tra:  { nhom, bai: [ { ten, file }, ... ] }
   function renderCatalog() {
     var box = $("catalog");
     box.innerHTML = "";
@@ -177,41 +213,68 @@
       sum.appendChild(el("span", "", c.chuong));
       sum.appendChild(el("span", "chapter-count", c.bai.length ? c.bai.length + " bài" : "Đang cập nhật"));
       det.appendChild(sum);
+      box.appendChild(det);
 
-      if (c.bai.length) {
-        det.open = true;
-        var allRow = el("label", "bai-row all");
-        var allCb = el("input");
-        allCb.type = "checkbox";
-        allRow.appendChild(allCb);
-        allRow.appendChild(el("span", "", "Chọn cả chương"));
-        det.appendChild(allRow);
-
-        var cbs = [];
-        c.bai.forEach(function (b) {
-          var row = el("label", "bai-row");
-          var cb = el("input");
-          cb.type = "checkbox";
-          cb.value = b.file;
-          row.appendChild(cb);
-          row.appendChild(el("span", "", b.ten));
-          det.appendChild(row);
-          cbs.push(cb);
-          checkboxes.push({ cb: cb, bai: b });
-          cb.addEventListener("change", function () {
-            allCb.checked = cbs.every(function (x) { return x.checked; });
-            updateSelection();
-          });
-        });
-        allCb.addEventListener("change", function () {
-          cbs.forEach(function (x) { x.checked = allCb.checked; });
-          updateSelection();
-        });
-      } else {
+      if (!c.bai.length) {
         det.classList.add("empty-chapter");
         det.appendChild(el("p", "empty", "Chương này chưa có bài nào."));
+        return;
       }
-      box.appendChild(det);
+      det.open = true;
+
+      var controllers = [];   // các ô "chọn cả ..." của chương này
+
+      function sync() {
+        controllers.forEach(function (k) {
+          k.cb.checked = k.list.every(function (x) { return x.checked; });
+        });
+        updateSelection();
+      }
+
+      function makeAllRow(text, list) {
+        var row = el("label", "bai-row all");
+        var cb = el("input");
+        cb.type = "checkbox";
+        row.appendChild(cb);
+        row.appendChild(el("span", "", text));
+        cb.addEventListener("change", function () {
+          list.forEach(function (x) { x.checked = cb.checked; });
+          sync();
+        });
+        controllers.push({ cb: cb, list: list });
+        return row;
+      }
+
+      function addLeaf(parent, bai, lists) {
+        var row = el("label", "bai-row");
+        var cb = el("input");
+        cb.type = "checkbox";
+        cb.value = bai.file;
+        row.appendChild(cb);
+        row.appendChild(el("span", "", bai.ten));
+        parent.appendChild(row);
+        lists.forEach(function (l) { l.push(cb); });
+        checkboxes.push({ cb: cb, bai: bai });
+        cb.addEventListener("change", sync);
+      }
+
+      var chapterCbs = [];
+      det.appendChild(makeAllRow("Chọn cả chương", chapterCbs));
+
+      c.bai.forEach(function (item) {
+        if (item.bai) {
+          var grp = el("div", "bai-group");
+          grp.appendChild(el("div", "group-title", item.nhom + " (" + item.bai.length + " bài kiểm tra)"));
+          var groupCbs = [];
+          grp.appendChild(makeAllRow("Chọn cả bài này", groupCbs));
+          item.bai.forEach(function (b) {
+            addLeaf(grp, { ten: b.ten, file: b.file, label: item.nhom + " – " + b.ten }, [chapterCbs, groupCbs]);
+          });
+          det.appendChild(grp);
+        } else {
+          addLeaf(det, { ten: item.ten, file: item.file, label: item.ten }, [chapterCbs]);
+        }
+      });
     });
     updateSelection();
   }
@@ -245,7 +308,7 @@
       selectedQuestions = [];
       datas.forEach(function (d, i) {
         d.questions.forEach(function (q) {
-          selectedQuestions.push(Object.assign({}, q, { _bai: selected[i].ten }));
+          selectedQuestions.push(Object.assign({}, q, { _bai: selected[i].label }));
         });
       });
 
@@ -255,7 +318,7 @@
       var ul = $("chosen-list");
       ul.innerHTML = "";
       selected.forEach(function (b, i) {
-        ul.appendChild(el("li", "", b.ten + " (" + datas[i].questions.length + " câu)"));
+        ul.appendChild(el("li", "", b.label + " (" + datas[i].questions.length + " câu)"));
       });
       showScreen("start");
     }).catch(function (err) {
@@ -619,12 +682,12 @@
     item.appendChild(el("div", "r-q", r.q.question));
     var u = el("div", "r-line");
     u.appendChild(el("b", "", "Bạn chọn: "));
-    u.appendChild(document.createTextNode(r.user));
+    appendRich(u, r.user);
     item.appendChild(u);
     if (!r.correct) {
       var e = el("div", "r-line");
       e.appendChild(el("b", "", "Đáp án đúng: "));
-      e.appendChild(document.createTextNode(r.expected));
+      appendRich(e, r.expected);
       item.appendChild(e);
     }
     if (r.q.explanation) {

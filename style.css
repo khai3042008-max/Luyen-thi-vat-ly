@@ -133,6 +133,27 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .start-actions.center { justify-content: center; margin-top: 8px; }
 .r-src { font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
 
+/* Nhóm bài kiểm tra trong một chương */
+.bai-group { border-top: 1px solid var(--border); }
+.group-title {
+  padding: 10px 14px 6px;
+  font-weight: 700;
+  color: #3730a3;
+}
+.bai-group .bai-row { padding-left: 30px; }
+
+/* Ký hiệu hạt nhân và chỉ số trên / dưới */
+sup, sub { font-size: 0.72em; line-height: 0; }
+.iso {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  font-size: 0.72em;
+  line-height: 1.15;
+  text-align: right;
+  margin-right: 1px;
+}
+
 /* Chọn thời gian (chế độ thi thật) */
 .time-setting {
   margin-top: 14px;
