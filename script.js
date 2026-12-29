@@ -334,12 +334,17 @@
 
       $("start-info").textContent =
         "Đã chọn " + selected.length + " bài, tổng " + selectedQuestions.length +
-        " câu hỏi. Hãy chọn chế độ làm bài:";
+        " câu hỏi. Điền thông tin và chọn chế độ làm bài.";
       var ul = $("chosen-list");
       ul.innerHTML = "";
       selected.forEach(function (b, i) {
-        ul.appendChild(el("li", "", b.label + " (" + datas[i].questions.length + " câu)"));
+        ul.appendChild(el("li", "", b.label + " · " + datas[i].questions.length + " câu"));
       });
+      if (!timeTouched) $("time-minutes").value = String(suggestMinutes());
+      $("name-hint").textContent = "";
+      $("student-name").parentNode.classList.remove("invalid");
+      updatePresets();
+      updateTimeInfo();
       showScreen("start");
     }).catch(function (err) {
       $("select-error").textContent = err.message;
@@ -357,35 +362,106 @@
   // Nhớ tên thí sinh lần trước
   try { $("student-name").value = localStorage.getItem("lt-name") || ""; } catch (e) {}
 
-  // Chỉ hiện ô chọn thời gian khi chọn chế độ thi thật
+  // Chỉ hiện ô chọn thời gian khi chọn chế độ thi thật; tên chỉ bắt buộc khi thi thật
   function updateModeUI() {
     var m = document.querySelector('input[name="mode"]:checked').value;
     $("time-setting").classList.toggle("hidden", m !== "exam");
+    $("name-req").classList.toggle("hidden", m !== "exam");
+    $("name-opt").classList.toggle("hidden", m === "exam");
+    $("name-hint").textContent = "";
+    $("student-name").parentNode.classList.remove("invalid");
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function (r) {
     r.addEventListener("change", updateModeUI);
   });
+  $("student-name").addEventListener("input", function () {
+    $("name-hint").textContent = "";
+    $("student-name").parentNode.classList.remove("invalid");
+  });
   updateModeUI();
 
-  // Nút chọn nhanh thời gian
+  // ----- Chọn thời gian -----
+  var timeTouched = false;   // người dùng đã tự chỉnh thời gian chưa
+
+  // Gợi ý: khoảng 1,2 phút cho mỗi câu, làm tròn lên bội của 5
+  function suggestMinutes() {
+    var n = selectedQuestions.length || 1;
+    return Math.min(300, Math.max(5, Math.ceil(n * 1.2 / 5) * 5));
+  }
+
+  function minutesValue() {
+    var v = Number($("time-minutes").value);
+    return isFinite(v) && v > 0 ? Math.floor(v) : 0;
+  }
+
+  function describeMinutes(m) {
+    if (m < 60) return m + " phút";
+    var h = Math.floor(m / 60), r = m % 60;
+    return h + " giờ" + (r ? " " + r + " phút" : "");
+  }
+
   function updatePresets() {
     var v = $("time-minutes").value;
     Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (b) {
       b.classList.toggle("selected", b.getAttribute("data-min") === v);
     });
   }
+
+  function updateTimeInfo() {
+    var sg = suggestMinutes();
+    var n = selectedQuestions.length;
+    $("time-suggest").textContent = "💡 Gợi ý: " + describeMinutes(sg) + " cho " + n + " câu";
+    var m = minutesValue();
+    if (m >= 1 && m <= 300) {
+      var end = new Date(Date.now() + m * 60000);
+      var hh = ("0" + end.getHours()).slice(-2), mm = ("0" + end.getMinutes()).slice(-2);
+      $("time-end").textContent = "⏰ " + describeMinutes(m) + " · nếu bắt đầu ngay, hết giờ lúc " + hh + ":" + mm;
+    } else {
+      $("time-end").textContent = "";
+    }
+  }
+
+  function setMinutes(v, fromUser) {
+    v = Math.max(1, Math.min(300, v));
+    $("time-minutes").value = String(v);
+    if (fromUser) timeTouched = true;
+    $("time-hint").textContent = "";
+    updatePresets();
+    updateTimeInfo();
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (b) {
-    b.onclick = function () {
-      $("time-minutes").value = b.getAttribute("data-min");
-      $("time-hint").textContent = "";
-      updatePresets();
-    };
+    b.onclick = function () { setMinutes(Number(b.getAttribute("data-min")), true); };
   });
-  $("time-minutes").addEventListener("input", updatePresets);
+  $("time-minus").onclick = function () { setMinutes((minutesValue() || 5) - 5, true); };
+  $("time-plus").onclick = function () { setMinutes(minutesValue() + 5, true); };
+  $("time-suggest").onclick = function () { setMinutes(suggestMinutes(), true); };
+  $("time-minutes").addEventListener("input", function () {
+    timeTouched = true;
+    $("time-hint").textContent = "";
+    updatePresets();
+    updateTimeInfo();
+  });
   updatePresets();
 
   $("start-btn").onclick = function () {
     mode = document.querySelector('input[name="mode"]:checked').value;
+
+    // Thi thật: bắt buộc nhập họ tên thí sinh
+    var typedName = $("student-name").value.replace(/\s+/g, " ").trim();
+    $("student-name").value = typedName;
+    if (mode === "exam" && !typedName) {
+      $("name-hint").textContent = "Vui lòng nhập họ tên thí sinh trước khi bắt đầu thi.";
+      var box = $("student-name").parentNode;
+      box.classList.remove("invalid");
+      void box.offsetWidth;          // để hiệu ứng rung chạy lại
+      box.classList.add("invalid");
+      $("student-name").focus();
+      return;
+    }
+    $("name-hint").textContent = "";
+    $("student-name").parentNode.classList.remove("invalid");
+    if (typedName) { try { localStorage.setItem("lt-name", typedName); } catch (e) {} }
 
     var minutes = 0;
     if (mode === "exam") {
@@ -406,9 +482,8 @@
     document.body.setAttribute("data-mode", mode);
 
     if (mode === "exam") {
-      studentName = $("student-name").value.trim();
-      try { localStorage.setItem("lt-name", studentName); } catch (e) {}
-      $("side-name").textContent = studentName || "Thí sinh";
+      studentName = typedName;
+      $("side-name").textContent = studentName;
       $("exam-title").textContent = selected.length === 1
         ? selected[0].label
         : selected.length + " bài · " + questions.length + " câu";

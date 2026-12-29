@@ -53,54 +53,101 @@
     </section>
 
     <!-- Màn hình bắt đầu -->
-    <section id="screen-start" class="screen card hidden">
-      <h2>Sẵn sàng làm bài?</h2>
-      <p id="start-info" class="muted"></p>
-      <ul id="chosen-list" class="chosen-list"></ul>
+    <section id="screen-start" class="screen card start-screen hidden">
+      <div class="start-hero">
+        <div class="hero-icon" aria-hidden="true">🚀</div>
+        <div>
+          <h2>Sẵn sàng làm bài?</h2>
+          <p id="start-info" class="muted"></p>
+        </div>
+      </div>
+      <ul id="chosen-list" class="chosen-chips"></ul>
 
-      <div class="modes" role="radiogroup" aria-label="Chế độ làm bài">
-        <label class="mode-option">
-          <input type="radio" name="mode" value="practice" checked>
-          <span class="mode-body">
-            <b>Luyện tập tự do</b>
-            <small>Làm từng câu, biết đúng hay sai ngay sau khi trả lời.</small>
-          </span>
+      <!-- Bước 1: thông tin thí sinh -->
+      <div class="step">
+        <div class="step-head"><span class="step-no"></span>Thông tin thí sinh</div>
+        <label for="student-name" class="field-label">
+          Họ và tên
+          <span id="name-req" class="req hidden" title="Bắt buộc khi thi thật">*</span>
+          <span id="name-opt" class="muted small">(không bắt buộc)</span>
         </label>
-        <label class="mode-option">
-          <input type="radio" name="mode" value="exam">
-          <span class="mode-body">
-            <b>Luyện thi thật</b>
-            <small>Giao diện thi: chỉ biết kết quả sau khi nộp bài. Có thể quay lại sửa đáp án, đánh dấu câu cần xem lại.</small>
-          </span>
-        </label>
+        <div class="field">
+          <span class="field-icon" aria-hidden="true">👤</span>
+          <input type="text" id="student-name" maxlength="40" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn A">
+        </div>
+        <div id="name-hint" class="input-hint" role="alert"></div>
       </div>
 
-      <!-- Chỉ hiện khi chọn chế độ thi thật -->
-      <div id="time-setting" class="time-setting hidden">
-        <label for="time-minutes"><b>Thời gian làm bài</b></label>
-        <div class="time-row">
-          <input type="number" id="time-minutes" min="1" max="300" step="1" value="15" inputmode="numeric">
+      <!-- Bước 2: chế độ làm bài -->
+      <div class="step">
+        <div class="step-head"><span class="step-no"></span>Chọn chế độ làm bài</div>
+        <div class="mode-cards" role="radiogroup" aria-label="Chế độ làm bài">
+          <label class="mode-card">
+            <input type="radio" name="mode" value="practice" checked>
+            <span class="mc-check" aria-hidden="true">✓</span>
+            <span class="mc-icon" aria-hidden="true">📖</span>
+            <b class="mc-title">Luyện tập tự do</b>
+            <span class="mc-sub">Vừa làm vừa học, không áp lực.</span>
+            <ul class="mc-points">
+              <li>Biết đúng / sai ngay sau mỗi câu</li>
+              <li>Xem lời giải và đáp án đúng</li>
+              <li>Không giới hạn thời gian</li>
+            </ul>
+          </label>
+          <label class="mode-card exam-card">
+            <input type="radio" name="mode" value="exam">
+            <span class="mc-check" aria-hidden="true">✓</span>
+            <span class="mc-icon" aria-hidden="true">⏱️</span>
+            <b class="mc-title">Luyện thi thật</b>
+            <span class="mc-sub">Mô phỏng phòng thi thật.</span>
+            <ul class="mc-points">
+              <li>Đồng hồ đếm ngược, hết giờ tự nộp</li>
+              <li>Chỉ biết kết quả sau khi nộp bài</li>
+              <li>Đánh dấu câu và quay lại sửa đáp án</li>
+            </ul>
+          </label>
+        </div>
+      </div>
+
+      <!-- Bước 3: thời gian (chỉ khi thi thật) -->
+      <div id="time-setting" class="step hidden">
+        <div class="step-head"><span class="step-no"></span>Thời gian làm bài</div>
+        <div class="presets" aria-label="Chọn nhanh thời gian">
+          <button type="button" class="preset" data-min="15"><b>15</b><span>phút</span></button>
+          <button type="button" class="preset" data-min="30"><b>30</b><span>phút</span></button>
+          <button type="button" class="preset" data-min="45"><b>45</b><span>phút</span></button>
+          <button type="button" class="preset" data-min="60"><b>60</b><span>phút</span></button>
+          <button type="button" class="preset" data-min="90"><b>90</b><span>phút</span></button>
+        </div>
+        <div class="custom-time">
+          <span>Hoặc tự nhập:</span>
+          <div class="stepper">
+            <button type="button" id="time-minus" aria-label="Giảm 5 phút">−</button>
+            <input type="number" id="time-minutes" min="1" max="300" step="1" value="15" inputmode="numeric" aria-label="Số phút">
+            <button type="button" id="time-plus" aria-label="Tăng 5 phút">+</button>
+          </div>
           <span>phút</span>
         </div>
-        <div class="presets" aria-label="Chọn nhanh thời gian">
-          <button type="button" class="preset" data-min="15">15</button>
-          <button type="button" class="preset" data-min="30">30</button>
-          <button type="button" class="preset" data-min="45">45</button>
-          <button type="button" class="preset" data-min="60">60</button>
-          <button type="button" class="preset" data-min="90">90</button>
+        <div class="time-info">
+          <button type="button" id="time-suggest" class="suggest" title="Bấm để dùng thời gian gợi ý"></button>
+          <span id="time-end" class="time-end"></span>
         </div>
-        <div id="time-hint" class="input-hint"></div>
-        <label for="student-name" class="name-label"><b>Họ tên thí sinh</b> <span class="muted">(không bắt buộc)</span></label>
-        <input type="text" id="student-name" class="name-input" maxlength="40" autocomplete="name" placeholder="Ví dụ: Nguyễn Văn A">
+        <div id="time-hint" class="input-hint" role="alert"></div>
       </div>
 
-      <label class="checkbox">
-        <input type="checkbox" id="shuffle">
-        <span>Xáo trộn thứ tự câu hỏi</span>
-      </label>
-      <div class="start-actions">
+      <!-- Bước cuối: tùy chọn -->
+      <div class="step">
+        <div class="step-head"><span class="step-no"></span>Tùy chọn</div>
+        <label class="switch">
+          <input type="checkbox" id="shuffle">
+          <span class="slider" aria-hidden="true"></span>
+          <span class="switch-text"><b>Xáo trộn thứ tự câu hỏi</b><small>Mỗi lần làm sẽ có thứ tự câu khác nhau.</small></span>
+        </label>
+      </div>
+
+      <div class="start-actions split">
         <button id="back-btn" class="secondary">← Chọn lại bài</button>
-        <button id="start-btn" class="primary">Bắt đầu làm bài</button>
+        <button id="start-btn" class="primary big">Bắt đầu làm bài →</button>
       </div>
     </section>
 
